@@ -49,12 +49,16 @@ The typical UID/GID mapping looks like this:
 
 Namespace-local UID `0` → host UID `1000`. Root inside, unprivileged outside.
 
+The mount layer creates its own mount namespace and makes all inherited mounts recursively private.
+The child mounts fresh procfs on `/proc`, showing its own PID namespace with itself as PID 1.
+Mount changes cannot propagate to the host; host files remain visible with their existing permissions.
+
 ## Roadmap
 
 - [x] User namespace + UID/GID mapping
 - [x] Switch to namespace-local root via `setuid(0)` / `setgid(0)`
-- [ ] PID namespace isolation
-- [ ] Mount namespace + filesystem view control
+- [x] PID namespace isolation
+- [x] Mount namespace + filesystem view control
 - [ ] Seccomp BPF syscall filter profile
 - [ ] cgroup v2 memory and CPU limits
 - [ ] High-level `capsule run <binary>` CLI

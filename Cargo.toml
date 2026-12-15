@@ -6,4 +6,4 @@ license = "MIT"
 
 [dependencies]
 thiserror = "2.0.18"
-nix = { version = "0.31.3", features = ["sched", "user"] }
+nix = { version = "0.31.3", features = ["mount", "sched", "user"] }

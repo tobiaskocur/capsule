@@ -1,3 +1,4 @@
+use nix::mount::{MsFlags, mount};
 use nix::sched::{CloneFlags, unshare};
 use std::fs;
 
@@ -61,6 +62,40 @@ pub fn current_pid_namespace() -> Result<String> {
 // the current process stays where it is, only children created after this call are inside the new namespace
 pub fn enter_pid_namespace() -> Result<()> {
     unshare(CloneFlags::CLONE_NEWPID).map_err(|e| CapsuleError::Namespace(e.to_string()))?;
+
+    Ok(())
+}
+
+// retrieve the current mount namespace id from procfs symlink
+pub fn current_mount_namespace() -> Result<String> {
+    utils::read_namespace_link("/proc/self/ns/mnt")
+}
+
+// create a separate mount table so later mounts stay inside our namespace
+pub fn enter_mount_namespace() -> Result<()> {
+    unshare(CloneFlags::CLONE_NEWNS).map_err(|e| CapsuleError::Namespace(e.to_string()))?;
+
+    Ok(())
+}
+
+// inherited mounts can be shared, so stop propagation in both directions for the whole tree
+pub fn make_mounts_private() -> Result<()> {
+    mount::<str, str, str, str>(None, "/", None, MsFlags::MS_REC | MsFlags::MS_PRIVATE, None)
+        .map_err(|e| CapsuleError::Namespace(e.to_string()))?;
+
+    Ok(())
+}
+
+// procfs uses the PID namespace of the process mounting it, so call this in the child
+pub fn mount_proc() -> Result<()> {
+    mount(
+        Some("proc"),
+        "/proc",
+        Some("proc"),
+        MsFlags::MS_NOSUID | MsFlags::MS_NODEV | MsFlags::MS_NOEXEC,
+        None::<&str>,
+    )
+    .map_err(|e| CapsuleError::Namespace(e.to_string()))?;
 
     Ok(())
 }
