@@ -1,3 +1,4 @@
+use nix::mount::{MsFlags, mount};
 use nix::sched::{CloneFlags, unshare};
 use std::fs;
 
@@ -52,6 +53,46 @@ pub fn become_root_in_namespace() -> Result<()> {
     Ok(())
 }
 
+// retrieve the current mount namespace id from procfs symlink
+pub fn current_mount_namespace() -> Result<String> {
+    utils::read_namespace_link("/proc/self/ns/mnt")
+}
+
+// create a new mount namespace so mount changes stay private to the sandbox
+pub fn enter_mount_namespace() -> Result<()> {
+    unshare(CloneFlags::CLONE_NEWNS).map_err(|e| CapsuleError::Namespace(e.to_string()))?;
+
+    Ok(())
+}
+
+// stop mount propagation before changing the filesystem view
+pub fn make_mounts_private() -> Result<()> {
+    mount(
+        None::<&str>,
+        "/",
+        None::<&str>,
+        MsFlags::MS_REC | MsFlags::MS_PRIVATE,
+        None::<&str>,
+    )
+    .map_err(|e| CapsuleError::Namespace(e.to_string()))?;
+
+    Ok(())
+}
+
+// mount a fresh procfs so /proc reflects the child's PID namespace
+pub fn mount_proc() -> Result<()> {
+    mount(
+        Some("proc"),
+        "/proc",
+        Some("proc"),
+        MsFlags::MS_NOSUID | MsFlags::MS_NODEV | MsFlags::MS_NOEXEC,
+        None::<&str>,
+    )
+    .map_err(|e| CapsuleError::Namespace(e.to_string()))?;
+
+    Ok(())
+}
+
 // retrieve the current PID namespace id from procfs symlink
 pub fn current_pid_namespace() -> Result<String> {
     utils::read_namespace_link("/proc/self/ns/pid")
@@ -63,4 +104,17 @@ pub fn enter_pid_namespace() -> Result<()> {
     unshare(CloneFlags::CLONE_NEWPID).map_err(|e| CapsuleError::Namespace(e.to_string()))?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::current_mount_namespace;
+
+    #[test]
+    fn current_mount_namespace_has_proc_link_format() {
+        let namespace = current_mount_namespace().expect("mount namespace link should be readable");
+
+        assert!(namespace.starts_with("mnt:["));
+        assert!(namespace.ends_with(']'));
+    }
 }

@@ -49,12 +49,14 @@ The typical UID/GID mapping looks like this:
 
 Namespace-local UID `0` → host UID `1000`. Root inside, unprivileged outside.
 
+The mount namespace layer gives the sandboxed child a private mount table. Capsule enters a new mount namespace, makes existing mounts private recursively, and the child mounts a fresh procfs so `/proc` reflects its PID namespace.
+
 ## Roadmap
 
 - [x] User namespace + UID/GID mapping
 - [x] Switch to namespace-local root via `setuid(0)` / `setgid(0)`
-- [ ] PID namespace isolation
-- [ ] Mount namespace + filesystem view control
+- [x] PID namespace isolation
+- [x] Mount namespace + filesystem view control
 - [ ] Seccomp BPF syscall filter profile
 - [ ] cgroup v2 memory and CPU limits
 - [ ] High-level `capsule run <binary>` CLI

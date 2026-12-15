@@ -1,7 +1,8 @@
 use crate::errors::{CapsuleError, Result};
 use crate::namespaces::{
-    become_root_in_namespace, current_pid_namespace, current_user_namespace, enter_pid_namespace,
-    enter_user_namespace, read_gid_map, read_uid_map, setup_user_mapping,
+    become_root_in_namespace, current_mount_namespace, current_pid_namespace,
+    current_user_namespace, enter_mount_namespace, enter_pid_namespace, enter_user_namespace,
+    make_mounts_private, mount_proc, read_gid_map, read_uid_map, setup_user_mapping,
 };
 use nix::sys::wait::{WaitStatus, waitpid};
 use nix::unistd::{ForkResult, fork, getpid, getppid};
@@ -57,6 +58,19 @@ pub fn run() -> Result<()> {
     // try to enter a new pid namespace
     enter_pid_namespace()?;
 
+    // retrieve the current mount namespace before changing
+    let current_mount_ns = current_mount_namespace()?;
+    println!("before entering new mount namespace: {}", current_mount_ns);
+
+    // create a private mount namespace for the sandbox
+    enter_mount_namespace()?;
+    let new_mount_ns = current_mount_namespace()?;
+    println!("after_mount_namespace: {}", new_mount_ns);
+
+    // keep mount changes from propagating back to the host
+    make_mounts_private()?;
+    println!("mounts are private");
+
     // SAFETY: we call fork in a controlled sandbox bootstrap path
     // the child branch will stay minimal and should eventually exec the target process
 
@@ -82,6 +96,10 @@ pub fn run() -> Result<()> {
         }
 
         Ok(ForkResult::Child) => {
+            // give the child a procfs that belongs to its PID namespace
+            mount_proc()?;
+            println!("child: mounted fresh procfs");
+
             println!("child: inside new pid namespace"); // for debug purposes only, never use println! in a fork in production
             println!("child pid: {}", getpid());
             println!("child parent pid: {}", getppid());
