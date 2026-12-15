@@ -8,11 +8,12 @@ fn rootless_mount_and_pid_namespaces() {
     let stdout = String::from_utf8(output.stdout).expect("stdout is UTF-8");
     let stderr = String::from_utf8(output.stderr).expect("stderr is UTF-8");
 
+    // some hosts allow unshare but deny the UID/GID mapping needed for rootless use
     if !output.status.success()
-        && !stdout.contains("after_user_namespace:")
-        && stderr.contains("EPERM")
+        && !stdout.contains("setup user mapping")
+        && (stderr.contains("EPERM") || stderr.contains("Permission denied (os error 13)"))
     {
-        eprintln!("skipping: unprivileged user namespaces are unavailable: {stderr}");
+        eprintln!("skipping: unprivileged user namespace creation or mapping is denied: {stderr}");
         return;
     }
 
