@@ -5,5 +5,5 @@ edition = "2024"
 license = "MIT"
 
 [dependencies]
-thiserror = "2.0.18"
+thiserror = "2.0.21"
 nix = { version = "0.31.3", features = ["sched", "user"] }
